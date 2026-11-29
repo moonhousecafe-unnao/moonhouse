@@ -168,11 +168,14 @@ Object.assign(window,{spin,openGift,closeGift,dlInv,dlAll,
  chg(id,d){cart[id]=Math.min(20,Math.max(0,(cart[id]||0)+d));if(tab=='orders')return render();const q=$('#q'+id);if(q){q.textContent=cart[id];q.classList.remove('bump');void q.offsetWidth;q.classList.add('bump')}bar()},
  async join(){const n=$('#nm').value.trim().replace(/\s+/g,' '),p=$('#ph').value.replace(/\D/g,'').slice(-10);err='';last={name:n,phone:p};
   if(!n||p.length<10){err='Enter your name and a valid 10-digit phone number.';return render()}
-  pend={name:n,phone:p};const em=slug(n)+MAILDOMAIN;loading(1,'Signing you in…');
-  try{await signInWithEmailAndPassword(auth,em,p)}
-  catch(e){if(['auth/invalid-credential','auth/user-not-found','auth/wrong-password'].includes(e.code)){
-    try{await createUserWithEmailAndPassword(auth,em,p)}catch(e2){pend=null;err=e2.code=='auth/email-already-in-use'?'This name is already registered with a different number. Check your number, or add your surname or an initial.':'Could not create your account. Please try again.';render()}}
-   else{pend=null;err=e.code=='auth/too-many-requests'?'Too many attempts. Please wait a few minutes and try again.':'Could not sign you in. Check your connection and try again.';render()}}await settle()},
+  pend={name:n,phone:p};const em=p+MAILDOMAIN,pw=slug(n)+'@mhcafe',old=slug(n)+MAILDOMAIN,bad=['auth/invalid-credential','auth/user-not-found','auth/wrong-password'];loading(1,'Signing you in…');
+  try{await signInWithEmailAndPassword(auth,em,pw)}
+  catch(e){if(bad.includes(e.code)){
+    /* Accounts made before this change were name + number: keep them working */
+    let ok=false,lim=false;try{await signInWithEmailAndPassword(auth,old,p);ok=true}catch(e1){lim=e1.code=='auth/too-many-requests'}
+    if(lim){pend=null;err='Too many attempts. Please wait a few minutes and try again.';render()}
+    else if(!ok){try{await createUserWithEmailAndPassword(auth,em,pw)}catch(e2){pend=null;err=e2.code=='auth/email-already-in-use'?'This number is already registered with another name. Please enter the name you used before.':'Could not create your account. Please try again. ('+e2.code+')';render()}}}
+   else{pend=null;err=e.code=='auth/too-many-requests'?'Too many attempts. Please wait a few minutes and try again.':'Could not sign you in. Check your connection and try again. ('+e.code+')';render()}}await settle()},
  async logout(){cart={};await signOut(auth)},place,render,
  setCat(v){cat=v;render()},clearCart(){cart={};render()}});
 render(1);
